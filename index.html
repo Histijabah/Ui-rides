@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UI Rides – Sign in</title><link rel="stylesheet" href="css/style.css"></head>
+<body class="auth-body">
+<div class="box" id="box">
+ <div class="pane pane-in">
+  <form id="inForm" novalidate>
+   <h2>Sign in</h2><p class="sub">Welcome back. Pick how you use UI Rides.</p>
+   <div class="seg" data-f="in"><button type="button" class="on" data-role="rider">Rider</button><button type="button" data-role="driver">Driver</button></div>
+   <input class="in" id="inEmail" type="email" placeholder="Email" autocomplete="email">
+   <input class="in" id="inPass" type="password" placeholder="Password" autocomplete="current-password">
+   <p class="err" id="inErr"></p>
+   <button class="btn" type="submit">Sign in</button>
+   <a href="#" class="swap" data-swap>New here? Create an account</a>
+  </form>
+ </div>
+ <div class="pane pane-up">
+  <form id="upForm" novalidate>
+   <h2>Create account</h2>
+   <div class="seg" data-f="up"><button type="button" class="on" data-role="rider">I need a ride</button><button type="button" data-role="driver">I drive</button></div>
+   <div class="row"><input class="in" id="upName" placeholder="Full name"><input class="in" id="upPhone" placeholder="Phone" type="tel"></div>
+   <input class="in" id="upEmail" type="email" placeholder="Email">
+   <input class="in" id="upPass" type="password" placeholder="Password (6+ characters)">
+   <div id="dv" hidden>
+    <div class="row"><select class="in" id="vType"><option value="">Vehicle type</option><option>Tricycle (Keke)</option><option>Cab</option><option>Bus</option><option>Motorcycle</option></select><input class="in" id="vPlate" placeholder="Plate number"></div>
+    <div class="row"><input class="in" id="vModel" placeholder="Model &amp; colour"><input class="in" id="vSeats" type="number" min="1" max="30" placeholder="Seats"></div>
+    <input class="in" id="vLic" placeholder="Driver's licence number">
+   </div>
+   <p class="err" id="upErr"></p>
+   <button class="btn" type="submit">Sign up</button>
+   <a href="#" class="swap" data-swap>Have an account? Sign in</a>
+  </form>
+ </div>
+ <div class="overlay">
+  <div class="ov ov-a"><h2>New to UI Rides?</h2><p>Request a ride or start driving anywhere on campus. It takes a minute.</p><button class="ghost" data-swap>Sign up</button></div>
+  <div class="ov ov-b"><h2>Already registered?</h2><p>Sign in to find riders nearby or get picked up in minutes.</p><button class="ghost" data-swap>Sign in</button></div>
+ </div>
+</div>
+<script src="js/auth.js"></script></body></html>
