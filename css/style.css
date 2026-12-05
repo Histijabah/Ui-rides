@@ -49,3 +49,5 @@ main{position:relative;flex:1}#map{position:absolute;inset:0}
 .leaflet-tooltip{font-weight:700;color:#0B1F4B;border:1.5px solid #F5B800}.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.b.sm{padding:8px;font-size:.8rem}
 .warn{background:#fff4cc;color:#7a5a00;border-radius:10px;padding:8px 10px;font-size:.85rem}
 @media(max-width:720px){.legend{font-size:.68rem;padding:6px 8px}.gps{right:auto;left:12px;top:auto;bottom:calc(62vh + 24px)}}
+
+.place-label{font-size:.78rem;padding:1px 6px}.zlow .place-label{display:none}
