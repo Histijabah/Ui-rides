@@ -7,11 +7,11 @@ const ME=meU(),isD=ME.role==='driver';
 $('#uName').textContent=ME.name;$('#uRole').textContent=isD?'Driver':'Rider';
 $('#out').onclick=()=>{if(isD)setOnline(false);localStorage.removeItem('ui_session');location.href='index.html'};
 // ---- Campus (preset coordinates are approximate; search and map-pin cover every other place)
-const PLACES={'Main Gate':[7.4405,3.9085],'SUB (Student Union)':[7.4425,3.8975],'Kenneth Dike Library':[7.4435,3.9005],'Faculty of Technology':[7.4510,3.9010],'Awolowo Hall':[7.4455,3.8945],'Kuti Hall':[7.4470,3.8985],'Bello Hall':[7.4400,3.8960],'Queen Elizabeth II Hall':[7.4385,3.8995],'Faculty of Science':[7.4450,3.9040],'Trenchard Hall':[7.4440,3.8965]};
+const PLACES=Object.assign({'Kenneth Dike Library':[7.4470,3.8961],'Trenchard Hall':[7.4450,3.9000],'Mellanby Hall':[7.4457,3.9000]},LS('ui_places_v2',{})); // start list; the rest is loaded from OpenStreetMap below
 const BOUNDS=[[7.418,3.870],[7.470,3.925]],CENTER=[7.4445,3.9000];
 const inCampus=p=>p.lat>=BOUNDS[0][0]&&p.lat<=BOUNDS[1][0]&&p.lng>=BOUNDS[0][1]&&p.lng<=BOUNDS[1][1];
 const dist=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dg=r(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-const P=n=>({lat:PLACES[n][0],lng:PLACES[n][1]});
+const P=n=>PLACES[n]?{lat:PLACES[n][0],lng:PLACES[n][1]}:{lat:CENTER[0],lng:CENTER[1]};
 const nearest=p=>Object.keys(PLACES).reduce((a,b)=>dist(p,P(b))<dist(p,P(a))?b:a);
 const eta=km=>Math.max(1,Math.round(km*1.3/15*60));
 // ---- Real map (integer zoom steps keep tiles sharp; satellite view for the clearest detail)
@@ -26,7 +26,18 @@ L.control.layers({'Streets':streets,'Satellite':sat},null,{position:'topright'})
 const [[s0,w0],[n0,e0]]=BOUNDS;
 L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]],[[s0,w0],[s0,e0],[n0,e0],[n0,w0]]],{stroke:false,fillColor:'#0B1F4B',fillOpacity:.35,interactive:false}).addTo(map);
 L.rectangle(BOUNDS,{color:'#F5B800',weight:3,fill:false,interactive:false}).addTo(map);
-Object.keys(PLACES).forEach(n=>L.circleMarker(PLACES[n],{radius:6,color:'#0B1F4B',fillColor:'#fff',fillOpacity:1,weight:3}).bindTooltip(n,{permanent:true,direction:'right',offset:[8,0],className:'place-label'}).addTo(map));
+const placeLayer=L.layerGroup().addTo(map);
+function drawPlaces(){placeLayer.clearLayers();Object.keys(PLACES).forEach(n=>L.circleMarker(PLACES[n],{radius:6,color:'#0B1F4B',fillColor:'#fff',fillOpacity:1,weight:3}).bindTooltip(n,{permanent:true,direction:'right',offset:[8,0],className:'place-label'}).addTo(placeLayer))}
+drawPlaces();
+// ---- Real landmark positions from OpenStreetMap (Overpass). Saved in the browser so they also work offline next time.
+const WANT=[['Main Gate',/main gate|u\.?i\.? gate|university of ibadan gate/i],['Queen Elizabeth II Hall',/queen elizabeth/i],['Trenchard Hall',/trenchard/i],['Mellanby Hall',/mellanby/i],['Tedder Hall',/tedder/i],['SUB (Student Union)',/student union|students' union/i],['Kenneth Dike Library',/kenneth dike|\bkdl\b/i],['Awolowo Hall',/awolowo/i],['Kuti Hall',/kuti hall/i],['Bello Hall',/bello hall/i],['Faculty of Technology',/faculty of technology/i],['Faculty of Science',/faculty of science/i]];
+const OQ='[out:json][timeout:25];nwr["name"~"Queen Elizabeth|Trenchard|Mellanby|Tedder|Student Union|Kenneth Dike|Awolowo|Kuti|Bello|Faculty of Technology|Faculty of Science|Main Gate|UI Gate|University of Ibadan Gate",i][!"highway"]('+BOUNDS[0][0]+','+BOUNDS[0][1]+','+BOUNDS[1][0]+','+BOUNDS[1][1]+');out center tags;';
+fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(OQ)}).then(r=>r.json()).then(j=>{
+ const got={},bld=e=>e.tags&&e.tags.building?1:0;
+ (j.elements||[]).sort((a,b)=>bld(b)-bld(a)).forEach(e=>{const nm=(e.tags&&e.tags.name)||'',c=e.center||(e.lat!=null?{lat:e.lat,lon:e.lon}:null);if(!c||!inCampus({lat:c.lat,lng:c.lon}))return;
+  for(const [k,re] of WANT){if(re.test(nm)&&!got[k]){got[k]=[+c.lat.toFixed(5),+c.lon.toFixed(5)];break}}});
+ if(Object.keys(got).length){Object.assign(PLACES,got);SV('ui_places_v2',Object.assign(LS('ui_places_v2',{}),got));drawPlaces()}
+}).catch(()=>{});
 const zl=()=>$('#map').classList.toggle('zlow',map.getZoom()<16);map.on('zoomend',zl);zl(); // landmark names show from zoom 16
 const layer=L.layerGroup().addTo(map);
 const Y='#F5B800',O='#F26A1B',G='#9aa3b8',N='#0B1F4B';
@@ -36,8 +47,8 @@ const ringI=c=>L.divIcon({className:'',html:`<div class="mk ring" style="border-
 let pos=null,sim=false,pickMode=null,pins={},found=[],selFrom='me',selTo='',note='';
 const gpsMsg=h=>$('#gps').innerHTML=h;
 function setPos(p,s){pos=p;sim=s;gpsMsg(s?'Demo location (GPS is outside campus). Tap the map to move yourself.':'Live GPS on campus.<br>Near '+esc(nearest(p)))}
-function fallback(m){setPos(P('SUB (Student Union)'),true);gpsMsg(esc(m)+'<br>Demo location in use. Tap the map to move.')}
-{if(navigator.geolocation)navigator.geolocation.watchPosition(g=>{const p={lat:g.coords.latitude,lng:g.coords.longitude};inCampus(p)?setPos(p,false):setPos(sim&&pos?pos:P('SUB (Student Union)'),true)},()=>fallback('GPS unavailable.'),{enableHighAccuracy:true,maximumAge:3000});else fallback('GPS not supported.')}
+function fallback(m){setPos(P('Kenneth Dike Library'),true);gpsMsg(esc(m)+'<br>Demo location in use. Tap the map to move.')}
+{if(navigator.geolocation)navigator.geolocation.watchPosition(g=>{const p={lat:g.coords.latitude,lng:g.coords.longitude};inCampus(p)?setPos(p,false):setPos(sim&&pos?pos:P('Kenneth Dike Library'),true)},()=>fallback('GPS unavailable.'),{enableHighAccuracy:true,maximumAge:3000});else fallback('GPS not supported.')}
 map.on('click',e=>{const p={lat:e.latlng.lat,lng:e.latlng.lng};
  if(pickMode){if(!inCampus(p)){note='That spot is outside the campus.'}else{pins[pickMode]={...p,name:'Pinned spot near '+nearest(p)};if(pickMode==='from')selFrom='pin-from';else selTo='pin-to';note=''}pickMode=null;lastSig='';tick()}
  else if(sim){setPos(p,true);tick()}});
