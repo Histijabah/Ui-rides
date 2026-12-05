@@ -7,15 +7,18 @@ const ME=meU(),isD=ME.role==='driver';
 $('#uName').textContent=ME.name;$('#uRole').textContent=isD?'Driver':'Rider';
 $('#out').onclick=()=>{if(isD)setOnline(false);localStorage.removeItem('ui_session');location.href='index.html'};
 // ---- Campus (preset coordinates are approximate; search and map-pin cover every other place)
-const PLACES=Object.assign({'Kenneth Dike Library':[7.4470,3.8961],'Trenchard Hall':[7.4450,3.9000],'Mellanby Hall':[7.4457,3.9000]},LS('ui_places_v2',{})); // start list; the rest is loaded from OpenStreetMap below
-const BOUNDS=[[7.418,3.870],[7.470,3.925]],CENTER=[7.4445,3.9000];
+const VERIFIED={'Main Gate':[7.4406,3.9036],'Mellanby Hall':[7.4457,3.9000],'Tedder Hall':[7.4456,3.8990],'Trenchard Hall':[7.4450,3.9000],'Kenneth Dike Library':[7.4470,3.8961]}; // checked against Bing Maps, Wikidata, Waze and WorldPlaces
+const PLACES=Object.assign({},LS('ui_places_v3',{}),VERIFIED); // other places are loaded from OpenStreetMap below
+const BOUNDS=[[7.418,3.870],[7.470,3.9042]],CENTER=[7.4445,3.9000];
 const inCampus=p=>p.lat>=BOUNDS[0][0]&&p.lat<=BOUNDS[1][0]&&p.lng>=BOUNDS[0][1]&&p.lng<=BOUNDS[1][1];
 const dist=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dg=r(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const ORDER=['Main Gate','Queen Elizabeth II Hall','Trenchard Hall','Mellanby Hall','Tedder Hall','SUB (Student Union)','Kenneth Dike Library']; // order of the road from the gate
+const placeNames=()=>Object.keys(PLACES).sort((a,b)=>{const ia=ORDER.indexOf(a),ib=ORDER.indexOf(b);if(ia>=0&&ib>=0)return ia-ib;if(ia>=0)return -1;if(ib>=0)return 1;return dist(P(a),P('Main Gate'))-dist(P(b),P('Main Gate'))});
 const P=n=>PLACES[n]?{lat:PLACES[n][0],lng:PLACES[n][1]}:{lat:CENTER[0],lng:CENTER[1]};
 const nearest=p=>Object.keys(PLACES).reduce((a,b)=>dist(p,P(b))<dist(p,P(a))?b:a);
 const eta=km=>Math.max(1,Math.round(km*1.3/15*60));
 // ---- Real map (integer zoom steps keep tiles sharp; satellite view for the clearest detail)
-const map=L.map('map',{minZoom:15,maxZoom:19,zoomSnap:1,zoomControl:false,maxBounds:L.latLngBounds(BOUNDS).pad(.1),maxBoundsViscosity:1}).setView(CENTER,16);
+const map=L.map('map',{minZoom:15,maxZoom:19,zoomSnap:1,zoomControl:false,maxBounds:L.latLngBounds(BOUNDS).pad(.02),maxBoundsViscosity:1}).setView(CENTER,16);
 L.control.zoom({position:'bottomright'}).addTo(map);
 const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const satImg=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Esri',zIndex:1});
@@ -33,10 +36,10 @@ drawPlaces();
 const WANT=[['Main Gate',/main gate|u\.?i\.? gate|university of ibadan gate/i],['Queen Elizabeth II Hall',/queen elizabeth/i],['Trenchard Hall',/trenchard/i],['Mellanby Hall',/mellanby/i],['Tedder Hall',/tedder/i],['SUB (Student Union)',/student union|students' union/i],['Kenneth Dike Library',/kenneth dike|\bkdl\b/i],['Awolowo Hall',/awolowo/i],['Kuti Hall',/kuti hall/i],['Bello Hall',/bello hall/i],['Faculty of Technology',/faculty of technology/i],['Faculty of Science',/faculty of science/i]];
 const OQ='[out:json][timeout:25];nwr["name"~"Queen Elizabeth|Trenchard|Mellanby|Tedder|Student Union|Kenneth Dike|Awolowo|Kuti|Bello|Faculty of Technology|Faculty of Science|Main Gate|UI Gate|University of Ibadan Gate",i][!"highway"]('+BOUNDS[0][0]+','+BOUNDS[0][1]+','+BOUNDS[1][0]+','+BOUNDS[1][1]+');out center tags;';
 fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(OQ)}).then(r=>r.json()).then(j=>{
- const got={},bld=e=>e.tags&&e.tags.building?1:0;
- (j.elements||[]).sort((a,b)=>bld(b)-bld(a)).forEach(e=>{const nm=(e.tags&&e.tags.name)||'',c=e.center||(e.lat!=null?{lat:e.lat,lon:e.lon}:null);if(!c||!inCampus({lat:c.lat,lng:c.lon}))return;
-  for(const [k,re] of WANT){if(re.test(nm)&&!got[k]){got[k]=[+c.lat.toFixed(5),+c.lon.toFixed(5)];break}}});
- if(Object.keys(got).length){Object.assign(PLACES,got);SV('ui_places_v2',Object.assign(LS('ui_places_v2',{}),got));drawPlaces()}
+ const got={},bld=e=>e.tags&&e.tags.building?1:0,real=e=>e.tags&&(e.tags.building||e.tags.amenity||e.tags.office);
+ (j.elements||[]).sort((a,b)=>bld(b)-bld(a)).forEach(e=>{const nm=(e.tags&&e.tags.name)||'',c=e.center||(e.lat!=null?{lat:e.lat,lon:e.lon}:null);if(!c||!real(e)||!inCampus({lat:c.lat,lng:c.lon}))return;
+  for(const [k,re] of WANT){if(re.test(nm)&&!got[k]&&!VERIFIED[k]){got[k]=[+c.lat.toFixed(5),+c.lon.toFixed(5)];break}}});
+ if(Object.keys(got).length){Object.assign(PLACES,got);SV('ui_places_v3',Object.assign(LS('ui_places_v3',{}),got));drawPlaces()}
 }).catch(()=>{});
 const zl=()=>$('#map').classList.toggle('zlow',map.getZoom()<16);map.on('zoomend',zl);zl(); // landmark names show from zoom 16
 const layer=L.layerGroup().addTo(map);
@@ -64,7 +67,7 @@ function road(a,b){const k=[a.lat,a.lng,b.lat,b.lng].map(x=>x.toFixed(3)).join()
  if(Date.now()-lastFetch>4000){lastFetch=Date.now();fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`).then(r=>r.json()).then(j=>{if(j.routes&&j.routes[0])RC[k]=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}).catch(()=>{})}return null}
 // ---- Panel
 const panel=$('#panel');let lastSig='';
-const opts=(sel)=>{const l=[['me','My current location']];if(pins.from&&sel!=='to'||pins.to&&sel==='to')l.push(['pin-'+sel,'📌 Pinned spot']);found.forEach((f,i)=>l.push(['F:'+i,'🔎 '+f.name]));Object.keys(PLACES).forEach(n=>l.push([n,n]));return(sel==='to'?[['','Choose destination']]:[]).concat(sel==='to'?l.slice(1):l)};
+const opts=(sel)=>{const l=[['me','My current location']];if(pins.from&&sel!=='to'||pins.to&&sel==='to')l.push(['pin-'+sel,'📌 Pinned spot']);found.forEach((f,i)=>l.push(['F:'+i,'🔎 '+f.name]));placeNames().forEach(n=>l.push([n,n]));return(sel==='to'?[['','Choose destination']]:[]).concat(sel==='to'?l.slice(1):l)};
 const optHtml=(sel,cur)=>opts(sel).map(([v,t])=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`).join('');
 function tick(){
  const R=rides(),pa=posAll(),U=users(),now=Date.now(),fresh=id=>pa[id]&&now-pa[id].t<8000;
