@@ -18,12 +18,16 @@ const eta=km=>Math.max(1,Math.round(km*1.3/15*60));
 const map=L.map('map',{minZoom:15,maxZoom:19,zoomSnap:1,zoomControl:false,maxBounds:L.latLngBounds(BOUNDS).pad(.1),maxBoundsViscosity:1}).setView(CENTER,16);
 L.control.zoom({position:'bottomright'}).addTo(map);
 const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Esri'});
+const satImg=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Imagery © Esri',zIndex:1});
+const satRoads=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,zIndex:2});
+const satNames=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,zIndex:3});
+const sat=L.layerGroup([satImg,satRoads,satNames]); // satellite photo plus road and place names
 L.control.layers({'Streets':streets,'Satellite':sat},null,{position:'topright'}).addTo(map);
 const [[s0,w0],[n0,e0]]=BOUNDS;
 L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]],[[s0,w0],[s0,e0],[n0,e0],[n0,w0]]],{stroke:false,fillColor:'#0B1F4B',fillOpacity:.35,interactive:false}).addTo(map);
 L.rectangle(BOUNDS,{color:'#F5B800',weight:3,fill:false,interactive:false}).addTo(map);
-Object.keys(PLACES).forEach(n=>L.circleMarker(PLACES[n],{radius:6,color:'#0B1F4B',fillColor:'#fff',fillOpacity:1,weight:3}).bindTooltip(n).addTo(map));
+Object.keys(PLACES).forEach(n=>L.circleMarker(PLACES[n],{radius:6,color:'#0B1F4B',fillColor:'#fff',fillOpacity:1,weight:3}).bindTooltip(n,{permanent:true,direction:'right',offset:[8,0],className:'place-label'}).addTo(map));
+const zl=()=>$('#map').classList.toggle('zlow',map.getZoom()<16);map.on('zoomend',zl);zl(); // landmark names show from zoom 16
 const layer=L.layerGroup().addTo(map);
 const Y='#F5B800',O='#F26A1B',G='#9aa3b8',N='#0B1F4B';
 const dotI=c=>L.divIcon({className:'',html:`<div class="mk" style="background:${c}"></div>`,iconSize:[18,18]});
@@ -63,11 +67,11 @@ function tick(){
  let html='',sig='';
  {
   const mine=isD?R.find(r=>r.driver===sid&&act(r)):R.find(r=>r.rider===sid&&(act(r)||(r.status==='done'&&!r.ack)));
-  online.forEach(u=>mk(pa[u.id],dotI(busy.has(u.id)?O:Y),u.name+' · '+u.vehicle.type+(busy.has(u.id)?' (on a trip)':' (available)')));
-  if(!isD&&pos)mk(pos,dotI(N),'You');
+  online.forEach(u=>mk(pa[u.id],dotI(busy.has(u.id)?O:Y),u.id===sid?'You (driver)':u.name+' · '+u.vehicle.type+(busy.has(u.id)?' (on a trip)':' (available)'),u.id===sid||(mine&&u.id===mine.driver)));
+  if(!isD&&pos)mk(pos,dotI(N),'You',true);
   if(mine){const a=mine.from,b=mine.toPos,other=byId(isD?mine.rider:mine.driver),op=other&&fresh(other.id)?pa[other.id]:null;
-   mk(a,ringI('#2E9E4F'),'Pickup: '+mine.fromName);mk(b,ringI('#D93025'),'Destination: '+mine.to);
-   if(isD&&op&&mine.status!=='pending')mk(op,dotI(N),'Rider: '+other.name);
+   mk(a,ringI('#2E9E4F'),'Pickup: '+mine.fromName,true);mk(b,ringI('#D93025'),'Destination: '+mine.to,true);
+   if(isD&&op&&mine.status!=='pending')mk(op,dotI(N),'Rider: '+other.name,true);
    const dp=isD?pos:op,tgt=mine.status==='ongoing'?b:a,e=dp?eta(dist(dp,tgt)):null;
    if(dp&&(mine.status==='accepted'||mine.status==='ongoing'))line(dp,tgt);
    const route=`<div class="card"><div><small>From</small>${esc(mine.fromName)}</div><div><small>To</small>${esc(mine.to)}</div></div>`;
